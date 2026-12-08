@@ -1,6 +1,6 @@
 # pdv_admin
 
-Painel administrativo do **Codex PDV** (React + Vite). Tem os **dashboards de vendas** e a **liberação de caixas**, e vai reunir a gestão de usuários, lojas, recebimento Pix e plano.
+Painel administrativo do **Codex PDV** (React + Vite). Tem os **dashboards de vendas**, a **liberação de caixas**, o **cadastro de produtos e entrada de estoque**, a **posição de estoque** e o **relatório de saídas**, e vai reunir a gestão de usuários, lojas, recebimento Pix e plano.
 
 Segue os mesmos padrões visuais e de código do `pdv_front`: Tailwind, `lucide-react`, `motion`, o mesmo tema claro/escuro e o mesmo cabeçalho. Os gráficos usam **Recharts**.
 
@@ -12,14 +12,18 @@ Segue os mesmos padrões visuais e de código do `pdv_front`: Tailwind, `lucide-
 
 Na aba **Caixas**, o gerente libera o próprio caixa e o dos operadores da loja dele; o administrador escolhe a loja e libera o de gerentes e operadores. O operador só vende depois de liberado. O botão **PDV** do cabeçalho volta para o PDV com a mesma sessão.
 
+- **Produtos:** funciona como a venda: bipe o código com o leitor ou digite e tecle Enter. No modo *Entrada de mercadoria*, cada leitura soma uma unidade (ou um fardo) na lista, e a entrada é registrada de uma vez. No modo *Ajuste de inventário*, a leitura abre a contagem, que exige o motivo. Código que não existe abre o cadastro; texto com letras busca pelo nome. O administrador escolhe a loja (a mesma da aba Caixas).
+- **Estoque:** totais e produtos, com estoque baixo e zerado em destaque, busca e filtro. O administrador vê todas as lojas ou uma.
+- **Relatórios:** saídas de estoque no período (vendas, perdas e estornos), por produto, com a lista de perdas e quem registrou. Segue o limite de histórico do plano.
+
 O cabeçalho mostra o plano e a situação da conta (teste grátis, assinatura vencida, somente leitura). Quando o plano não libera um período, o painel mostra o convite para upgrade que vem da API.
 
 ## Integrações
 
 | Serviço | Uso |
 |---|---|
-| API (`SistemaDeEstoque`) | Sessão (`/auth/me`, `/auth/refresh`, `/auth/loja-ativa`), plano (`/conta/plano`), lojas (`/lojas`), usuários (`/usuarios`) e caixas (`/caixa/sessoes-abertas`, `/caixa/abrir`) |
-| Serviço de dashboards (`ms-dash-pdv`) | Resumo do dia, vendas por hora e faturamento por dia |
+| API (`SistemaDeEstoque`) | Sessão (`/auth/me`, `/auth/refresh`, `/auth/loja-ativa`), plano (`/conta/plano`), lojas (`/lojas`), usuários (`/usuarios`) caixas (`/caixa/sessoes-abertas`, `/caixa/abrir`), produtos (`/produtos`, `/produtos/codigo-barras/{codigo}`, `/produtos/buscar`) e estoque (`/estoque/entradas`, `/estoque/ajustes`) |
+| Serviço de dashboards (`ms-dash-pdv`) | Resumo do dia, vendas por hora, faturamento por dia, posição de estoque e saídas de estoque |
 | Login (`pdv_login`) | Para onde o painel volta quando não há sessão |
 | PDV (`pdv_front`) | Aberto pelo botão "PDV", levando a sessão no fragmento da URL |
 
