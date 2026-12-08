@@ -14,6 +14,8 @@ Na aba **Caixas**, o gerente libera o próprio caixa e o dos operadores da loja 
 
 - **Produtos:** funciona como a venda: bipe o código com o leitor ou digite e tecle Enter. No modo *Entrada de mercadoria*, cada leitura soma uma unidade (ou um fardo) na lista, e a entrada é registrada de uma vez. No modo *Ajuste de inventário*, a leitura abre a contagem, que exige o motivo. Código que não existe abre o cadastro; texto com letras busca pelo nome. O administrador escolhe a loja (a mesma da aba Caixas).
 - **Estoque:** totais e produtos, com estoque baixo e zerado em destaque, busca e filtro. O administrador vê todas as lojas ou uma.
+- **Usuários** *(só administrador)*: lista os usuários da loja escolhida, cria gerente ou operador com senha inicial e ativa ou desativa. Mostra quantos usuários ativos o plano permite.
+- **Lojas** *(só administrador)*: cria loja e liga ou desliga o compartilhamento entre lojas (consulta de estoque e cópia de cadastros entre lojas da conta). Mostra quantas lojas o plano permite.
 - **Relatórios:** saídas de estoque no período (vendas, perdas e estornos), por produto, com a lista de perdas e quem registrou. Segue o limite de histórico do plano.
 
 O cabeçalho mostra o plano e a situação da conta (teste grátis, assinatura vencida, somente leitura). Quando o plano não libera um período, o painel mostra o convite para upgrade que vem da API.
@@ -22,7 +24,7 @@ O cabeçalho mostra o plano e a situação da conta (teste grátis, assinatura v
 
 | Serviço | Uso |
 |---|---|
-| API (`SistemaDeEstoque`) | Sessão (`/auth/me`, `/auth/refresh`, `/auth/loja-ativa`), plano (`/conta/plano`), lojas (`/lojas`), usuários (`/usuarios`) caixas (`/caixa/sessoes-abertas`, `/caixa/abrir`, `/caixa/sangria/pendentes`, `/caixa/sangria/{id}/decisao`, `/caixa/sessao/{id}/suprimento`, `/caixa/sessao/{id}/fechar`), produtos (`/produtos`, `/produtos/codigo-barras/{codigo}`, `/produtos/buscar`) e estoque (`/estoque/entradas`, `/estoque/ajustes`) |
+| API (`SistemaDeEstoque`) | Sessão (`/auth/me`, `/auth/refresh`, `/auth/loja-ativa`), plano (`/conta/plano`), lojas (`/lojas`, `/lojas/{id}/compartilhamento`), usuários (`/usuarios`, `/usuarios/{id}/ativar`, `/usuarios/{id}/desativar`) caixas (`/caixa/sessoes-abertas`, `/caixa/abrir`, `/caixa/sangria/pendentes`, `/caixa/sangria/{id}/decisao`, `/caixa/sessao/{id}/suprimento`, `/caixa/sessao/{id}/fechar`), produtos (`/produtos`, `/produtos/codigo-barras/{codigo}`, `/produtos/buscar`) e estoque (`/estoque/entradas`, `/estoque/ajustes`) |
 | Serviço de dashboards (`ms-dash-pdv`) | Resumo do dia, vendas por hora, faturamento por dia, posição de estoque e saídas de estoque |
 | Login (`pdv_login`) | Para onde o painel volta quando não há sessão |
 | PDV (`pdv_front`) | Aberto pelo botão "PDV", levando a sessão no fragmento da URL |
