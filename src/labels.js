@@ -26,6 +26,22 @@ export function formatMoney(value) {
     });
 }
 
+// Número digitado com vírgula ou ponto (ex.: "10,50", "10.5", "1.234,50"). Vazio ou inválido vira NaN.
+export function parseDecimal(text) {
+    const value = String(text ?? '').trim();
+
+    if (!value) return NaN;
+
+    const normalized = value.includes(',') ? value.replace(/\./g, '').replace(',', '.') : value;
+
+    return /^\d*\.?\d*$/.test(normalized) ? Number(normalized) : NaN;
+}
+
+// Número para o campo, no formato brasileiro: 10.5 com 2 casas vira "10,50"
+export function formatDecimal(number, decimals = 0) {
+    return Number(number).toFixed(decimals).replace('.', ',');
+}
+
 // Data no formato da API (AAAA-MM-DD), no fuso do navegador
 export function toIsoDate(date) {
     const pad = (n) => String(n).padStart(2, '0');
@@ -37,6 +53,14 @@ export function addDays(isoDate, days) {
     const [year, month, day] = isoDate.split('-').map(Number);
 
     return toIsoDate(new Date(year, month - 1, day + days));
+}
+
+// Data e hora da API (AAAA-MM-DDTHH:MM, sem fuso: já é o horário da loja) como DD/MM/AAAA HH:MM
+export function formatDateTime(isoDateTime) {
+    const [datePart, timePart = ''] = isoDateTime.split('T');
+    const [year, month, day] = datePart.split('-');
+
+    return `${day}/${month}/${year} ${timePart.slice(0, 5)}`.trim();
 }
 
 export function formatShortDate(isoDate) {

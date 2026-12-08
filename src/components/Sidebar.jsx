@@ -1,8 +1,8 @@
-import { LayoutDashboard, Wallet } from 'lucide-react';
+import { Boxes, FileText, LayoutDashboard, PackagePlus, Wallet } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTheme } from '../theme';
 
-// Próximas abas: produtos, estoque, usuários, lojas, recebimento Pix e plano
+// Próximas abas: usuários, lojas, recebimento Pix e plano
 const TABS = [
     {
         id: 'dashboards',
@@ -13,6 +13,21 @@ const TABS = [
         id: 'caixas',
         icon: Wallet,
         label: 'Caixas',
+    },
+    {
+        id: 'produtos',
+        icon: PackagePlus,
+        label: 'Produtos',
+    },
+    {
+        id: 'estoque',
+        icon: Boxes,
+        label: 'Estoque',
+    },
+    {
+        id: 'relatorios',
+        icon: FileText,
+        label: 'Relatórios',
     },
 ];
 

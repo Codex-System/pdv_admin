@@ -203,6 +203,23 @@ describe('caixas', () => {
         expect(await screen.findByText(/Caixa aberto desde 09:30/)).toBeInTheDocument();
     });
 
+    test('setas do valor de abertura somam e tiram R$ 1, sem ficar negativo', async () => {
+        servidorDeCaixas(GERENTE_ID);
+        await abrirAbaCaixas('Gerente Ana');
+        const campo = await screen.findByLabelText('Valor de abertura de Op Beto');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Aumentar Valor de abertura de Op Beto' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Aumentar Valor de abertura de Op Beto' }));
+        expect(campo).toHaveValue('2,00');
+
+        fireEvent.change(campo, { target: { value: '0,5' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Diminuir Valor de abertura de Op Beto' }));
+        expect(campo).toHaveValue('0,00');
+
+        fireEvent.change(campo, { target: { value: 'abc' } });
+        expect(campo).toHaveValue('0,00');
+    });
+
     test('pede o valor de abertura antes de liberar', async () => {
         servidorDeCaixas(GERENTE_ID);
         await abrirAbaCaixas('Gerente Ana');
@@ -232,6 +249,235 @@ describe('caixas', () => {
         await waitFor(() => {
             expect(fetch.mock.calls.filter(([url]) => url.includes('/usuarios'))).toHaveLength(2);
         });
+    });
+});
+
+describe('produtos', () => {
+    const GERENTE_ID = { ...GERENTE, id: 'g1', lojaId: 1 };
+
+    const REFRI = {
+        id: 7, nome: 'Refrigerante', codigoBarras: '789001', codigoBarrasFardo: '1789001',
+        unidadesPorFardo: 6, quantidade: 30, valorVenda: 10,
+    };
+
+    function servidorDeProdutos(me = GERENTE_ID, extras = {}) {
+        servidor({
+            me,
+            extras: {
+                '/produtos/codigo-barras/789001': () => json(200, REFRI),
+                '/produtos/codigo-barras/1789001': () => json(200, REFRI),
+                ...extras,
+            },
+        });
+    }
+
+    async function abrirAbaProdutos(nome = 'Gerente Ana') {
+        render(<App />);
+        await screen.findByText(nome);
+        fireEvent.click(screen.getByRole('button', { name: 'Produtos' }));
+    }
+
+    async function ler(codigo) {
+        const leitor = screen.getByLabelText('Código de barras ou nome do produto');
+        fireEvent.change(leitor, { target: { value: codigo } });
+        fireEvent.submit(leitor.closest('form'));
+        await waitFor(() => expect(leitor).toHaveValue(''));
+    }
+
+    function corpoDe(rota) {
+        const chamada = fetch.mock.calls.find(([url, options]) => url.endsWith(rota) && options?.method === 'POST');
+        return chamada && JSON.parse(chamada[1].body);
+    }
+
+    test('código novo abre o cadastro com o código preenchido e cadastra o produto', async () => {
+        servidorDeProdutos(GERENTE_ID, {
+            '/produtos': () => json(201, { nome: 'Café 500g', quantidade: 12 }),
+        });
+        await abrirAbaProdutos();
+
+        await ler('7891234');
+
+        expect(await screen.findByLabelText('Código de barras')).toHaveValue('7891234');
+        fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Café 500g' } });
+        fireEvent.change(screen.getByLabelText('Valor de compra'), { target: { value: '9,50' } });
+        fireEvent.change(screen.getByLabelText('Valor de venda'), { target: { value: '15' } });
+        fireEvent.change(screen.getByLabelText('Estoque inicial (unidades)'), { target: { value: '12' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Cadastrar produto' }));
+
+        expect(await screen.findByText('Produto Café 500g cadastrado com 12 unidade(s) em estoque.')).toBeInTheDocument();
+        expect(corpoDe('/produtos')).toEqual({
+            nome: 'Café 500g', codigoBarras: '7891234', quantidade: 12, valorCompra: 9.5, valorVenda: 15,
+            codigoBarrasFardo: null, unidadesPorFardo: null, valorVendaFardo: null,
+        });
+    });
+
+    test('cada leitura soma na entrada, o código do fardo conta como fardo e a entrada é registrada', async () => {
+        servidorDeProdutos(GERENTE_ID, {
+            '/estoque/entradas': () => json(200, { totalUnidades: 8, itens: [{}, {}] }),
+        });
+        await abrirAbaProdutos();
+
+        await ler('789001');
+        await ler('789001');
+        await ler('1789001');
+
+        const quantidades = screen.getAllByLabelText('Quantidade de Refrigerante');
+        expect(quantidades.map((campo) => campo.value)).toEqual(['2', '1']);
+        expect(screen.getByText(/Fardo com 6 un\./)).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Registrar entrada (8 un.)' }));
+
+        expect(await screen.findByText('Entrada registrada: 8 unidade(s) em 2 produto(s).')).toBeInTheDocument();
+        expect(corpoDe('/estoque/entradas')).toEqual({
+            itens: [{ codigo: '789001', quantidade: 2 }, { codigo: '1789001', quantidade: 1 }],
+            observacao: null,
+        });
+    });
+
+    test('ajuste de inventário mostra o estoque atual e exige o motivo', async () => {
+        servidorDeProdutos(GERENTE_ID, {
+            '/estoque/ajustes': () => json(200, { nome: 'Refrigerante', quantidadeAnterior: 30, quantidadeContada: 27 }),
+        });
+        await abrirAbaProdutos();
+        fireEvent.click(screen.getByRole('button', { name: 'Ajuste de inventário' }));
+
+        await ler('789001');
+
+        expect(screen.getByText(/Estoque no sistema: 30 unidade\(s\)/)).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText('Quantidade contada'), { target: { value: '27' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Salvar ajuste' }));
+        expect(screen.getByText(/Informe o motivo do ajuste/)).toBeInTheDocument();
+        expect(corpoDe('/estoque/ajustes')).toBeUndefined();
+
+        fireEvent.change(screen.getByLabelText('Motivo'), { target: { value: 'Garrafas quebradas' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Salvar ajuste' }));
+
+        expect(await screen.findByText('Estoque de Refrigerante ajustado de 30 para 27.')).toBeInTheDocument();
+        expect(corpoDe('/estoque/ajustes')).toEqual({ produtoId: 7, quantidadeContada: 27, motivo: 'Garrafas quebradas' });
+    });
+
+    test('texto com letras busca pelo nome e deixa escolher o produto', async () => {
+        servidorDeProdutos(GERENTE_ID, {
+            '/produtos/buscar': () => json(200, [REFRI, { ...REFRI, id: 8, nome: 'Refrigerante Zero', codigoBarras: '789009' }]),
+        });
+        await abrirAbaProdutos();
+
+        // Com vários resultados, o texto fica no campo até escolher
+        const leitor = screen.getByLabelText('Código de barras ou nome do produto');
+        fireEvent.change(leitor, { target: { value: 'refri' } });
+        fireEvent.submit(leitor.closest('form'));
+        fireEvent.click(await screen.findByRole('button', { name: /Refrigerante Zero/ }));
+
+        expect(screen.getByLabelText('Quantidade de Refrigerante Zero')).toHaveValue('1');
+    });
+
+    test('gerente não escolhe loja; administrador troca e a aba Caixas acompanha', async () => {
+        servidorDeProdutos({ ...ADMIN, id: 'a1', lojaId: 1 }, {
+            '/auth/loja-ativa': () => json(200, { accessToken: 'a-loja2', refreshToken: 'r-loja2' }),
+            '/usuarios': () => json(200, { content: [] }),
+            '/caixa/sessoes-abertas': () => json(200, []),
+        });
+        await abrirAbaProdutos('Dona Maria');
+
+        fireEvent.change(screen.getByRole('combobox'), { target: { value: '2' } });
+        await waitFor(() => {
+            expect(JSON.parse(localStorage.getItem('admin_tokens'))).toEqual({ access: 'a-loja2', refresh: 'r-loja2' });
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Caixas' }));
+
+        await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue('2'));
+    });
+});
+
+describe('estoque', () => {
+    const POSICAO = {
+        lojas: [1, 2],
+        estoqueBaixoAte: 5,
+        totais: { produtos: 3, unidades: 43, valorEmEstoque: 203, valorDeVenda: 407.5, comEstoqueBaixo: 1, semEstoque: 1 },
+        totalEncontrados: 3,
+        itens: [
+            { produtoId: 2, lojaId: 1, loja: 'Centro', nome: 'Água', codigoBarras: '789002', estoqueUnidades: 3,
+                unidadesPorFardo: null, valorCompra: 1, valorVenda: 2.5, valorEmEstoque: 3, estoqueBaixo: true },
+            { produtoId: 1, lojaId: 1, loja: 'Centro', nome: 'Refrigerante', codigoBarras: '789001', estoqueUnidades: 30,
+                unidadesPorFardo: 6, valorCompra: 5, valorVenda: 10, valorEmEstoque: 150, estoqueBaixo: false },
+        ],
+    };
+
+    function chamadasDaPosicao() {
+        return fetch.mock.calls.map(([url]) => url).filter((url) => url.includes('/estoque/posicao'));
+    }
+
+    test('administrador vê os totais e os produtos de todas as lojas e filtra', async () => {
+        servidor({ extras: { '/estoque/posicao': () => json(200, POSICAO) } });
+        render(<App />);
+        await screen.findByText('Dona Maria');
+        fireEvent.click(screen.getByRole('button', { name: 'Estoque' }));
+
+        expect(await screen.findByText(/203,00/)).toBeInTheDocument();
+        expect(screen.getByText('5 fardo(s) de 6')).toBeInTheDocument();
+        expect(screen.getByText('3 un.')).toHaveClass('text-yellow-400');
+        expect(chamadasDaPosicao().at(-1)).not.toContain('lojaId');
+
+        fireEvent.change(screen.getByRole('combobox'), { target: { value: '2' } });
+        fireEvent.click(screen.getByLabelText('Só estoque baixo'));
+
+        await waitFor(() => {
+            const ultima = new URL(chamadasDaPosicao().at(-1)).searchParams;
+            expect(ultima.get('lojaId')).toBe('2');
+            expect(ultima.get('apenasBaixo')).toBe('true');
+        });
+    });
+
+    test('gerente vê o estoque da própria loja, sem escolher loja', async () => {
+        servidor({ me: GERENTE, extras: { '/estoque/posicao': () => json(200, POSICAO) } });
+        render(<App />);
+        await screen.findByText('Gerente Ana');
+        fireEvent.click(screen.getByRole('button', { name: 'Estoque' }));
+
+        expect(await screen.findByText('Refrigerante')).toBeInTheDocument();
+        expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    });
+});
+
+describe('relatórios', () => {
+    const SAIDAS = {
+        inicio: '2026-12-02', fim: '2026-12-08', lojas: [1],
+        totais: { vendidas: 10, perdas: 7, estornadas: 1, saidaLiquida: 16, custoEstimado: 60 },
+        totalProdutos: 1,
+        porProduto: [{ produtoId: 1, lojaId: 1, loja: 'Centro', nome: 'Refrigerante', codigoBarras: '789001',
+            vendidas: 10, perdas: 2, estornadas: 1, saidaLiquida: 11, custoEstimado: 55 }],
+        perdas: [{ dataHora: '2026-12-08T13:05:00', lojaId: 1, loja: 'Centro', produtoId: 1, nome: 'Refrigerante',
+            unidades: 2, operador: 'Gerente Ana', observacao: 'Garrafa quebrada' }],
+    };
+
+    async function abrirRelatorios(porSaidas) {
+        servidor({ extras: { '/estoque/saidas': porSaidas } });
+        render(<App />);
+        await screen.findByText('Dona Maria');
+        fireEvent.click(screen.getByRole('button', { name: 'Relatórios' }));
+    }
+
+    test('mostra os totais, as saídas por produto e as perdas com a observação', async () => {
+        await abrirRelatorios(() => json(200, SAIDAS));
+
+        expect(await screen.findByText('Garrafa quebrada')).toBeInTheDocument();
+        expect(screen.getByText('08/12/2026 13:05')).toBeInTheDocument();
+        expect(screen.getByRole('columnheader', { name: 'Saída líquida' })).toBeInTheDocument();
+        expect(screen.getByText('16')).toBeInTheDocument();
+    });
+
+    test('período acima do plano mostra o convite para upgrade', async () => {
+        await abrirRelatorios((url) => diasDoPeriodo(url) > 30
+            ? json(422, {
+                Message: 'Seu plano mostra os últimos 30 dias. Faça upgrade para ver um histórico maior.',
+                Acao: 'FAZER_UPGRADE',
+            })
+            : json(200, SAIDAS));
+        await screen.findByText('Garrafa quebrada');
+
+        fireEvent.click(screen.getByRole('button', { name: '90 dias' }));
+
+        expect(await screen.findByText(/Faça upgrade para ver um histórico maior/)).toBeInTheDocument();
     });
 });
 
