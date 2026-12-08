@@ -3,8 +3,9 @@ import { CheckCircle2, Minus, PackagePlus, Plus, ScanBarcode, Trash2 } from 'luc
 
 import { api } from '../api';
 import { useTheme } from '../theme';
-import { formatMoney } from '../labels';
+import { formatMoney, parseDecimal } from '../labels';
 import { ErrorBox } from './ErrorBox';
+import { NumberInput } from './NumberInput';
 import { StoreSelect } from './StoreSelect';
 
 const EMPTY_PRODUCT = {
@@ -233,7 +234,7 @@ export function ProductsPage({ user, stores, activeStoreId, onStoreChange }) {
     const saveAdjust = async () => {
         clearMessages();
 
-        const counted = Number(adjust.counted);
+        const counted = parseDecimal(adjust.counted);
 
         if (adjust.counted === '' || !Number.isInteger(counted) || counted < 0) {
             setError(new Error('Informe a quantidade contada (número inteiro, pode ser zero).'));
@@ -270,12 +271,15 @@ export function ProductsPage({ user, stores, activeStoreId, onStoreChange }) {
 
         const p = newProduct;
 
-        if (!p.nome.trim() || !p.codigoBarras.trim() || p.valorCompra === '' || p.valorVenda === '') {
+        const money = (value) => parseDecimal(value);
+
+        if (!p.nome.trim() || !p.codigoBarras.trim() || Number.isNaN(money(p.valorCompra)) || Number.isNaN(money(p.valorVenda))) {
             setError(new Error('Preencha nome, código de barras, valor de compra e valor de venda.'));
             return;
         }
 
-        if (p.vendeFardo && (!p.codigoBarrasFardo.trim() || !p.unidadesPorFardo || p.valorVendaFardo === '')) {
+        if (p.vendeFardo && (!p.codigoBarrasFardo.trim() || !(parseDecimal(p.unidadesPorFardo) > 0)
+            || Number.isNaN(money(p.valorVendaFardo)))) {
             setError(new Error('Para vender em fardo, preencha o código, as unidades e o valor do fardo.'));
             return;
         }
@@ -288,12 +292,12 @@ export function ProductsPage({ user, stores, activeStoreId, onStoreChange }) {
                 body: {
                     nome: p.nome.trim(),
                     codigoBarras: p.codigoBarras.trim(),
-                    quantidade: Number(p.quantidade || 0),
-                    valorCompra: Number(p.valorCompra),
-                    valorVenda: Number(p.valorVenda),
+                    quantidade: parseDecimal(p.quantidade) || 0,
+                    valorCompra: money(p.valorCompra),
+                    valorVenda: money(p.valorVenda),
                     codigoBarrasFardo: p.vendeFardo ? p.codigoBarrasFardo.trim() : null,
-                    unidadesPorFardo: p.vendeFardo ? Number(p.unidadesPorFardo) : null,
-                    valorVendaFardo: p.vendeFardo ? Number(p.valorVendaFardo) : null,
+                    unidadesPorFardo: p.vendeFardo ? parseDecimal(p.unidadesPorFardo) : null,
+                    valorVendaFardo: p.vendeFardo ? money(p.valorVendaFardo) : null,
                 },
             });
 
@@ -307,15 +311,32 @@ export function ProductsPage({ user, stores, activeStoreId, onStoreChange }) {
         }
     };
 
+    const setProductField = (key, value) => setNewProduct((prev) => ({ ...prev, [key]: value }));
+
     const field = (key, label, props = {}) => (
         <label className="flex flex-col gap-1 text-sm" style={{ color: themeColors.textSecondary }}>
             {label}
             <input
                 value={newProduct[key]}
-                onChange={(e) => setNewProduct((prev) => ({ ...prev, [key]: e.target.value }))}
+                onChange={(e) => setProductField(key, e.target.value)}
                 className={inputClass}
                 style={inputStyle}
                 {...props}
+            />
+        </label>
+    );
+
+    // Valores em reais (2 casas, passo de R$ 1) ou quantidades inteiras
+    const numberField = (key, label, { money = false, min = 0 } = {}) => (
+        <label className="flex flex-col gap-1 text-sm" style={{ color: themeColors.textSecondary }}>
+            {label}
+            <NumberInput
+                label={label}
+                value={newProduct[key]}
+                onChange={(value) => setProductField(key, value)}
+                decimals={money ? 2 : 0}
+                prefix={money ? 'R$' : undefined}
+                min={min}
             />
         </label>
     );
@@ -459,9 +480,9 @@ export function ProductsPage({ user, stores, activeStoreId, onStoreChange }) {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {field('nome', 'Nome', { autoFocus: true, maxLength: 150 })}
                             {field('codigoBarras', 'Código de barras', { maxLength: 50 })}
-                            {field('valorCompra', 'Valor de compra (R$)', { type: 'number', min: 0, step: '0.01' })}
-                            {field('valorVenda', 'Valor de venda (R$)', { type: 'number', min: 0, step: '0.01' })}
-                            {field('quantidade', 'Estoque inicial (unidades)', { type: 'number', min: 0, step: 1 })}
+                            {numberField('valorCompra', 'Valor de compra', { money: true })}
+                            {numberField('valorVenda', 'Valor de venda', { money: true })}
+                            {numberField('quantidade', 'Estoque inicial (unidades)')}
                         </div>
 
                         <label className="flex items-center gap-2 text-sm" style={{ color: themeColors.text }}>
@@ -476,8 +497,8 @@ export function ProductsPage({ user, stores, activeStoreId, onStoreChange }) {
                         {newProduct.vendeFardo && (
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 {field('codigoBarrasFardo', 'Código do fardo', { maxLength: 50 })}
-                                {field('unidadesPorFardo', 'Unidades por fardo', { type: 'number', min: 1, step: 1 })}
-                                {field('valorVendaFardo', 'Valor do fardo (R$)', { type: 'number', min: 0, step: '0.01' })}
+                                {numberField('unidadesPorFardo', 'Unidades por fardo', { min: 1 })}
+                                {numberField('valorVendaFardo', 'Valor do fardo', { money: true })}
                             </div>
                         )}
 
@@ -520,14 +541,10 @@ export function ProductsPage({ user, stores, activeStoreId, onStoreChange }) {
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <label className="flex flex-col gap-1 text-sm" style={{ color: themeColors.textSecondary }}>
                             Quantidade contada
-                            <input
-                                type="number"
-                                min="0"
-                                step="1"
+                            <NumberInput
+                                label="Quantidade contada"
                                 value={adjust.counted}
-                                onChange={(e) => setAdjust((prev) => ({ ...prev, counted: e.target.value }))}
-                                className={inputClass}
-                                style={inputStyle}
+                                onChange={(value) => setAdjust((prev) => ({ ...prev, counted: value }))}
                             />
                         </label>
 
@@ -592,12 +609,11 @@ export function ProductsPage({ user, stores, activeStoreId, onStoreChange }) {
                                             </button>
 
                                             <input
-                                                type="number"
-                                                min="1"
-                                                step="1"
+                                                type="text"
+                                                inputMode="numeric"
                                                 value={item.quantity}
                                                 aria-label={`Quantidade de ${item.name}`}
-                                                onChange={(e) => changeQuantity(item.code, e.target.value)}
+                                                onChange={(e) => /^\d*$/.test(e.target.value) && changeQuantity(item.code, e.target.value)}
                                                 className="w-20 border-2 rounded-lg px-2 py-1 text-center"
                                                 style={inputStyle}
                                             />

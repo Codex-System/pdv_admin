@@ -3,8 +3,9 @@ import { AlertTriangle, Boxes, DollarSign, Package, PackageX, Search, Tag } from
 
 import { useDash } from '../hooks';
 import { useTheme } from '../theme';
-import { formatMoney } from '../labels';
+import { formatMoney, parseDecimal } from '../labels';
 import { ErrorBox } from './ErrorBox';
+import { NumberInput } from './NumberInput';
 import { StoreSelect } from './StoreSelect';
 
 export function StockPage({ user, stores }) {
@@ -18,7 +19,9 @@ export function StockPage({ user, stores }) {
 
     const [onlyLow, setOnlyLow] = useState(false);
 
-    const [lowLimit, setLowLimit] = useState(5);
+    const [lowLimitInput, setLowLimitInput] = useState('5');
+
+    const lowLimit = parseDecimal(lowLimitInput) || 0;
 
     const themeColors = {
         surface: isDarkMode ? '#0F172A' : '#ffffff',
@@ -71,14 +74,11 @@ export function StockPage({ user, stores }) {
 
                 <label className="flex flex-col gap-1 text-sm" style={{ color: themeColors.textSecondary }}>
                     Estoque baixo até
-                    <input
-                        type="number"
-                        min="0"
-                        step="1"
-                        value={lowLimit}
-                        onChange={(e) => e.target.value !== '' && setLowLimit(Math.max(0, Number(e.target.value)))}
-                        className="w-28 border-2 rounded-lg px-3 py-2 focus:outline-none focus:border-blue-600"
-                        style={inputStyle}
+                    <NumberInput
+                        label="Estoque baixo até"
+                        value={lowLimitInput}
+                        onChange={setLowLimitInput}
+                        className="w-28"
                     />
                 </label>
 

@@ -26,6 +26,22 @@ export function formatMoney(value) {
     });
 }
 
+// Número digitado com vírgula ou ponto (ex.: "10,50", "10.5", "1.234,50"). Vazio ou inválido vira NaN.
+export function parseDecimal(text) {
+    const value = String(text ?? '').trim();
+
+    if (!value) return NaN;
+
+    const normalized = value.includes(',') ? value.replace(/\./g, '').replace(',', '.') : value;
+
+    return /^\d*\.?\d*$/.test(normalized) ? Number(normalized) : NaN;
+}
+
+// Número para o campo, no formato brasileiro: 10.5 com 2 casas vira "10,50"
+export function formatDecimal(number, decimals = 0) {
+    return Number(number).toFixed(decimals).replace('.', ',');
+}
+
 // Data no formato da API (AAAA-MM-DD), no fuso do navegador
 export function toIsoDate(date) {
     const pad = (n) => String(n).padStart(2, '0');

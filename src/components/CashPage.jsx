@@ -3,8 +3,9 @@ import { CheckCircle2, Circle, User } from 'lucide-react';
 
 import { api } from '../api';
 import { useTheme } from '../theme';
-import { ROLE_LABELS, formatMoney } from '../labels';
+import { ROLE_LABELS, formatMoney, parseDecimal } from '../labels';
 import { ErrorBox } from './ErrorBox';
+import { NumberInput } from './NumberInput';
 import { StoreSelect } from './StoreSelect';
 
 // Usuários e caixas abertos da loja ativa. A chave muda quando a loja muda ou quando um caixa é liberado.
@@ -66,12 +67,6 @@ export function CashPage({ user, stores, activeStoreId, onStoreChange }) {
         textSecondary: isDarkMode ? '#9ca3af' : '#64748b',
     };
 
-    const inputStyle = {
-        backgroundColor: themeColors.card,
-        borderColor: themeColors.border,
-        color: themeColors.text,
-    };
-
     const handleStoreChange = async (value) => {
         setStoreError(null);
 
@@ -85,13 +80,13 @@ export function CashPage({ user, stores, activeStoreId, onStoreChange }) {
     };
 
     const handleRelease = async (target) => {
-        const amount = amounts[target.id];
+        const amount = parseDecimal(amounts[target.id]);
 
         setNotice('');
 
         setRowError({ id: null, error: null });
 
-        if (amount === undefined || amount === '' || Number(amount) < 0) {
+        if (Number.isNaN(amount) || amount < 0) {
             setRowError({ id: target.id, error: new Error('Informe o valor de abertura (pode ser zero).') });
 
             return;
@@ -102,7 +97,7 @@ export function CashPage({ user, stores, activeStoreId, onStoreChange }) {
         try {
             await api('/caixa/abrir', {
                 method: 'POST',
-                body: { operadorId: target.id, valorAbertura: Number(amount) },
+                body: { operadorId: target.id, valorAbertura: amount },
             });
 
             setNotice(`Caixa de ${target.username} liberado.`);
@@ -206,16 +201,14 @@ export function CashPage({ user, stores, activeStoreId, onStoreChange }) {
                                     </div>
                                 ) : (
                                     <div className="flex items-center gap-2">
-                                        <input
-                                            type="number"
-                                            min="0"
-                                            step="0.01"
-                                            placeholder="Abertura (R$)"
-                                            aria-label={`Valor de abertura de ${target.username}`}
+                                        <NumberInput
+                                            label={`Valor de abertura de ${target.username}`}
                                             value={amounts[target.id] ?? ''}
-                                            onChange={(e) => setAmounts((prev) => ({ ...prev, [target.id]: e.target.value }))}
-                                            className="w-40 border-2 rounded-lg px-3 py-2 focus:outline-none focus:border-blue-600"
-                                            style={inputStyle}
+                                            onChange={(value) => setAmounts((prev) => ({ ...prev, [target.id]: value }))}
+                                            decimals={2}
+                                            prefix="R$"
+                                            placeholder="Abertura"
+                                            className="w-44"
                                         />
 
                                         <button

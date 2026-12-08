@@ -203,6 +203,23 @@ describe('caixas', () => {
         expect(await screen.findByText(/Caixa aberto desde 09:30/)).toBeInTheDocument();
     });
 
+    test('setas do valor de abertura somam e tiram R$ 1, sem ficar negativo', async () => {
+        servidorDeCaixas(GERENTE_ID);
+        await abrirAbaCaixas('Gerente Ana');
+        const campo = await screen.findByLabelText('Valor de abertura de Op Beto');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Aumentar Valor de abertura de Op Beto' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Aumentar Valor de abertura de Op Beto' }));
+        expect(campo).toHaveValue('2,00');
+
+        fireEvent.change(campo, { target: { value: '0,5' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Diminuir Valor de abertura de Op Beto' }));
+        expect(campo).toHaveValue('0,00');
+
+        fireEvent.change(campo, { target: { value: 'abc' } });
+        expect(campo).toHaveValue('0,00');
+    });
+
     test('pede o valor de abertura antes de liberar', async () => {
         servidorDeCaixas(GERENTE_ID);
         await abrirAbaCaixas('Gerente Ana');
@@ -282,8 +299,8 @@ describe('produtos', () => {
 
         expect(await screen.findByLabelText('Código de barras')).toHaveValue('7891234');
         fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Café 500g' } });
-        fireEvent.change(screen.getByLabelText('Valor de compra (R$)'), { target: { value: '9.5' } });
-        fireEvent.change(screen.getByLabelText('Valor de venda (R$)'), { target: { value: '15' } });
+        fireEvent.change(screen.getByLabelText('Valor de compra'), { target: { value: '9,50' } });
+        fireEvent.change(screen.getByLabelText('Valor de venda'), { target: { value: '15' } });
         fireEvent.change(screen.getByLabelText('Estoque inicial (unidades)'), { target: { value: '12' } });
         fireEvent.click(screen.getByRole('button', { name: 'Cadastrar produto' }));
 
@@ -351,7 +368,7 @@ describe('produtos', () => {
         fireEvent.submit(leitor.closest('form'));
         fireEvent.click(await screen.findByRole('button', { name: /Refrigerante Zero/ }));
 
-        expect(screen.getByLabelText('Quantidade de Refrigerante Zero')).toHaveValue(1);
+        expect(screen.getByLabelText('Quantidade de Refrigerante Zero')).toHaveValue('1');
     });
 
     test('gerente não escolhe loja; administrador troca e a aba Caixas acompanha', async () => {
