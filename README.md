@@ -1,6 +1,6 @@
 # pdv_admin
 
-Painel administrativo do **Codex PDV** (React + Vite). Tem os **dashboards de vendas**, a **liberação de caixas**, o **cadastro de produtos e entrada de estoque**, a **posição de estoque** e o **relatório de saídas**, e vai reunir a gestão de usuários, lojas, recebimento Pix e plano.
+Painel administrativo do **Codex PDV** (React + Vite). Tem os **dashboards de vendas**, a **liberação de caixas**, o **cadastro de produtos e entrada de estoque**, a **posição de estoque** e o **relatório de saídas**, a gestão de usuários e lojas e o recebimento Pix, e vai reunir o plano.
 
 Segue os mesmos padrões visuais e de código do `pdv_front`: Tailwind, `lucide-react`, `motion`, o mesmo tema claro/escuro e o mesmo cabeçalho. Os gráficos usam **Recharts**.
 
@@ -16,6 +16,7 @@ Na aba **Caixas**, o gerente libera o próprio caixa e o dos operadores da loja 
 - **Estoque:** totais e produtos, com estoque baixo e zerado em destaque, busca e filtro. O administrador vê todas as lojas ou uma.
 - **Usuários** *(só administrador)*: lista os usuários da loja escolhida, cria gerente ou operador com senha inicial e ativa ou desativa. Mostra quantos usuários ativos o plano permite.
 - **Lojas** *(só administrador)*: cria loja e liga ou desliga o compartilhamento entre lojas (consulta de estoque e cópia de cadastros entre lojas da conta). Mostra quantas lojas o plano permite.
+- **Pix** *(só administrador, planos com Pix integrado)*: cria o recebedor (a empresa que recebe o Pix) e abre o cadastro dele na página da Stripe. Na volta, a situação é atualizada (pendente, em análise, recebendo Pix ou indisponível). O primeiro recebedor é o padrão da conta; cada loja pode receber por outro. A Stripe volta para `/?pix=retorno&recebedor={id}` (ou `pix=renovar` quando o link venceu, e o painel gera outro).
 - **Relatórios:** saídas de estoque no período (vendas, perdas e estornos), por produto, com a lista de perdas e quem registrou. Segue o limite de histórico do plano.
 
 O cabeçalho mostra o plano e a situação da conta (teste grátis, assinatura vencida, somente leitura). Quando o plano não libera um período, o painel mostra o convite para upgrade que vem da API.
@@ -24,7 +25,7 @@ O cabeçalho mostra o plano e a situação da conta (teste grátis, assinatura v
 
 | Serviço | Uso |
 |---|---|
-| API (`SistemaDeEstoque`) | Sessão (`/auth/me`, `/auth/refresh`, `/auth/loja-ativa`), plano (`/conta/plano`), lojas (`/lojas`, `/lojas/{id}/compartilhamento`), usuários (`/usuarios`, `/usuarios/{id}/ativar`, `/usuarios/{id}/desativar`) caixas (`/caixa/sessoes-abertas`, `/caixa/abrir`, `/caixa/sangria/pendentes`, `/caixa/sangria/{id}/decisao`, `/caixa/sessao/{id}/suprimento`, `/caixa/sessao/{id}/fechar`), produtos (`/produtos`, `/produtos/codigo-barras/{codigo}`, `/produtos/buscar`) e estoque (`/estoque/entradas`, `/estoque/ajustes`) |
+| API (`SistemaDeEstoque`) | Sessão (`/auth/me`, `/auth/refresh`, `/auth/loja-ativa`), plano (`/conta/plano`), lojas (`/lojas`, `/lojas/{id}/compartilhamento`), usuários (`/usuarios`, `/usuarios/{id}/ativar`, `/usuarios/{id}/desativar`), recebimento Pix (`/pagamentos/recebedores` e rotas de link de cadastro, sincronização, padrão e loja), caixas (`/caixa/sessoes-abertas`, `/caixa/abrir`, `/caixa/sangria/pendentes`, `/caixa/sangria/{id}/decisao`, `/caixa/sessao/{id}/suprimento`, `/caixa/sessao/{id}/fechar`), produtos (`/produtos`, `/produtos/codigo-barras/{codigo}`, `/produtos/buscar`) e estoque (`/estoque/entradas`, `/estoque/ajustes`) |
 | Serviço de dashboards (`ms-dash-pdv`) | Resumo do dia, vendas por hora, faturamento por dia, posição de estoque e saídas de estoque |
 | Login (`pdv_login`) | Para onde o painel volta quando não há sessão |
 | PDV (`pdv_front`) | Aberto pelo botão "PDV", levando a sessão no fragmento da URL |

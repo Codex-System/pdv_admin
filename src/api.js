@@ -31,6 +31,23 @@ export function captureTokensFromUrl() {
     }
 }
 
+// Volta da página de cadastro da Stripe: ?pix=retorno|renovar&recebedor=ID. Lê uma vez e limpa a barra de endereço.
+export function capturePixReturnFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+
+    const mode = params.get('pix');
+
+    const recebedorId = Number(params.get('recebedor'));
+
+    if (!params.has('pix')) return null;
+
+    window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+
+    if (!['retorno', 'renovar'].includes(mode) || !Number.isInteger(recebedorId) || recebedorId <= 0) return null;
+
+    return { mode, recebedorId };
+}
+
 export function getTokens() {
     try {
         return JSON.parse(localStorage.getItem(TOKENS_KEY));
@@ -120,6 +137,11 @@ export function friendlyMessage(status, data) {
 
     if (status === 403) {
         return 'Você não tem permissão para acessar esta área.';
+    }
+
+    // Falha ao falar com a Stripe: a API já manda a orientação
+    if (status === 502 && data?.Message) {
+        return data.Message;
     }
 
     if (status === 503) {

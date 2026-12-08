@@ -1,8 +1,8 @@
-import { Boxes, FileText, LayoutDashboard, PackagePlus, Store, Users, Wallet } from 'lucide-react';
+import { Boxes, FileText, LayoutDashboard, PackagePlus, QrCode, Store, Users, Wallet } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTheme } from '../theme';
 
-// Próximas abas: recebimento Pix e plano. Abas com "roles" só aparecem para esses papéis.
+// Próxima aba: plano. Abas com "roles" só aparecem para esses papéis.
 const TABS = [
     {
         id: 'dashboards',
@@ -39,6 +39,12 @@ const TABS = [
         id: 'lojas',
         icon: Store,
         label: 'Lojas',
+        roles: ['ADMIN'],
+    },
+    {
+        id: 'pix',
+        icon: QrCode,
+        label: 'Pix',
         roles: ['ADMIN'],
     },
 ];
