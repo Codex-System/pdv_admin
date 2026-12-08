@@ -164,16 +164,27 @@ describe('caixas', () => {
         { id: 'a1', username: 'Dona Maria', role: 'ADMIN', ativo: true },
     ];
 
-    function servidorDeCaixas(me, sessoes = () => []) {
+    function servidorDeCaixas(me, sessoes = () => [], extras = {}) {
         servidor({
             me,
             extras: {
                 '/usuarios': () => json(200, { content: USUARIOS }),
                 '/caixa/sessoes-abertas': () => json(200, sessoes()),
+                '/caixa/sangria/pendentes': () => json(200, []),
                 '/caixa/abrir': () => json(201, { id: 9 }),
                 '/auth/loja-ativa': () => json(200, { accessToken: 'a-loja2', refreshToken: 'r-loja2' }),
+                ...extras,
             },
         });
+    }
+
+    const CAIXA_DO_BETO = {
+        id: 20, operadorId: 'o1', operadorNome: 'Op Beto', valorAbertura: 100, dataHoraAbertura: '2026-12-08T08:00:00',
+    };
+
+    function corpoDe(metodo, rota) {
+        const chamada = fetch.mock.calls.find(([url, options]) => url.endsWith(rota) && options?.method === metodo);
+        return chamada && JSON.parse(chamada[1].body);
     }
 
     async function abrirAbaCaixas(nome) {
@@ -228,6 +239,76 @@ describe('caixas', () => {
 
         fireEvent.change(campo, { target: { value: 'abc' } });
         expect(campo).toHaveValue('0,00');
+    });
+
+    test('aprova a sangria pendente e a lista é recarregada', async () => {
+        let pendentes = [{
+            id: 5, sessaoCaixaId: 20, valor: 50, observacao: 'Depósito', solicitadoPor: 'Op Beto',
+            dataHoraSolicitacao: '2026-12-08T10:15:00',
+        }];
+        servidorDeCaixas(GERENTE_ID, () => [CAIXA_DO_BETO], {
+            '/caixa/sangria/pendentes': () => json(200, pendentes),
+            '/caixa/sangria/5/decisao': () => {
+                pendentes = [];
+                return json(200, { id: 5, status: 'APROVADO' });
+            },
+        });
+        await abrirAbaCaixas('Gerente Ana');
+
+        expect(await screen.findByText(/50,00 · Depósito/)).toBeInTheDocument();
+        expect(screen.getByText(/Pedido por Op Beto no caixa de Op Beto · 08\/12\/2026 10:15/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Aprovar sangria de Op Beto' }));
+
+        expect(await screen.findByText(/Sangria de .* de Op Beto aprovada\./)).toBeInTheDocument();
+        expect(corpoDe('PATCH', '/caixa/sangria/5/decisao')).toEqual({ aprovar: true });
+        await waitFor(() => expect(screen.queryByText('Sangrias aguardando aprovação')).not.toBeInTheDocument());
+    });
+
+    test('registra suprimento no caixa aberto de um operador', async () => {
+        servidorDeCaixas(GERENTE_ID, () => [CAIXA_DO_BETO], {
+            '/caixa/sessao/20/suprimento': () => json(201, { id: 6 }),
+        });
+        await abrirAbaCaixas('Gerente Ana');
+
+        const linha = (await screen.findByText(/Caixa aberto desde 08:00/)).closest('li');
+        fireEvent.click(within(linha).getByRole('button', { name: 'Suprimento' }));
+        fireEvent.change(screen.getByLabelText('Valor do suprimento de Op Beto'), { target: { value: '20' } });
+        fireEvent.change(screen.getByLabelText('Motivo do suprimento de Op Beto'), { target: { value: 'Troco' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Registrar suprimento' }));
+
+        expect(await screen.findByText(/Suprimento de .* registrado no caixa de Op Beto\./)).toBeInTheDocument();
+        expect(corpoDe('POST', '/caixa/sessao/20/suprimento')).toEqual({ valor: 20, observacao: 'Troco' });
+    });
+
+    test('gerente fecha o caixa de um operador e vê a conferência', async () => {
+        servidorDeCaixas(GERENTE_ID, () => [CAIXA_DO_BETO], {
+            '/caixa/sessao/20/fechar': () => json(200, {
+                ...CAIXA_DO_BETO, status: 'FECHADO', valorFechamentoInformado: 140,
+                conferencia: {
+                    totalVendasDinheiro: 40, totalVendasCartaoCredito: 0, totalVendasCartaoDebito: 0, totalVendasPix: 12,
+                    totalSangrias: 0, totalSuprimentos: 0, valorEsperadoDinheiro: 140, diferencaDinheiro: 0, observacao: null,
+                },
+            }),
+        });
+        await abrirAbaCaixas('Gerente Ana');
+
+        const linha = (await screen.findByText(/Caixa aberto desde 08:00/)).closest('li');
+        fireEvent.click(within(linha).getByRole('button', { name: 'Fechar caixa' }));
+        fireEvent.change(screen.getByLabelText('Dinheiro contado no caixa de Op Beto'), { target: { value: '140' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Confirmar fechamento' }));
+
+        expect(await screen.findByText('Caixa de Op Beto fechado')).toBeInTheDocument();
+        expect(screen.getByText('Esperado na gaveta')).toBeInTheDocument();
+        expect(corpoDe('POST', '/caixa/sessao/20/fechar')).toEqual({ valorFechamentoInformado: 140, observacao: null });
+    });
+
+    test('caixa aberto pelo administrador também aparece para o gerente fechar', async () => {
+        servidorDeCaixas(GERENTE_ID, () => [{ ...CAIXA_DO_BETO, id: 21, operadorId: 'a1', operadorNome: 'Dona Maria' }]);
+        await abrirAbaCaixas('Gerente Ana');
+
+        const linha = (await screen.findByText(/Caixa aberto desde 08:00/)).closest('li');
+        expect(within(linha).getByText('Dona Maria')).toBeInTheDocument();
+        expect(within(linha).getByRole('button', { name: 'Fechar caixa' })).toBeInTheDocument();
     });
 
     test('pede o valor de abertura antes de liberar', async () => {
@@ -386,6 +467,7 @@ describe('produtos', () => {
             '/auth/loja-ativa': () => json(200, { accessToken: 'a-loja2', refreshToken: 'r-loja2' }),
             '/usuarios': () => json(200, { content: [] }),
             '/caixa/sessoes-abertas': () => json(200, []),
+            '/caixa/sangria/pendentes': () => json(200, []),
         });
         await abrirAbaProdutos('Dona Maria');
 
