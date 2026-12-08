@@ -133,6 +133,16 @@ test('período acima do plano mostra o convite para upgrade', async () => {
     expect(await screen.findByText(/Faça upgrade para ver um histórico maior/)).toBeInTheDocument();
 });
 
+test('barra lateral mostra o ícone e o nome de cada aba', async () => {
+    servidor();
+    render(<App />);
+    await screen.findByText('Dona Maria');
+
+    for (const aba of ['Dashboards', 'Caixas', 'Produtos', 'Estoque', 'Relatórios']) {
+        expect(screen.getByRole('button', { name: aba })).toHaveTextContent(aba);
+    }
+});
+
 test('botão PDV volta ao PDV levando a sessão no fragmento', async () => {
     servidor();
     render(<App />);

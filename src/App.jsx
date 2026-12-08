@@ -35,6 +35,9 @@ export default function App() {
 
     const themeColors = {
         bg: isDarkMode ? '#020617' : '#f8fafc',
+        surface: isDarkMode ? '#0F172A' : '#ffffff',
+        card: isDarkMode ? '#1E293B' : '#e5e7eb',
+        border: isDarkMode ? '#1f2937' : '#e2e8f0',
         text: isDarkMode ? '#f3f4f6' : '#0f172a',
         textSecondary: isDarkMode ? '#9ca3af' : '#64748b',
     };
@@ -95,7 +98,10 @@ export default function App() {
                         Carregando...
                     </p>
                 ) : (
-                    <div className="bg-slate-900 text-gray-100 p-6 rounded-xl w-100 text-center">
+                    <div
+                        className="w-full max-w-md rounded-2xl border-2 p-6 text-center shadow-2xl"
+                        style={{ backgroundColor: themeColors.surface, borderColor: themeColors.border }}
+                    >
                         {sessionStatus === 'forbidden' ? (
                             <>
                                 <Lock className="w-10 h-10 mx-auto mb-3 text-yellow-400" />
@@ -112,7 +118,7 @@ export default function App() {
 
                                 <button
                                     onClick={reloadSession}
-                                    className="w-full p-3 bg-blue-600 rounded-lg mb-2"
+                                    className="w-full p-3 rounded-lg mb-2 font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-colors"
                                 >
                                     Tentar novamente
                                 </button>
@@ -121,7 +127,8 @@ export default function App() {
 
                         <button
                             onClick={logout}
-                            className="w-full p-3 bg-slate-800 rounded-lg"
+                            className="w-full p-3 rounded-lg font-semibold transition-colors"
+                            style={{ backgroundColor: themeColors.card, color: themeColors.text }}
                         >
                             Sair
                         </button>
