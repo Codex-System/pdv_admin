@@ -39,6 +39,14 @@ export function addDays(isoDate, days) {
     return toIsoDate(new Date(year, month - 1, day + days));
 }
 
+// Data e hora da API (AAAA-MM-DDTHH:MM, sem fuso: já é o horário da loja) como DD/MM/AAAA HH:MM
+export function formatDateTime(isoDateTime) {
+    const [datePart, timePart = ''] = isoDateTime.split('T');
+    const [year, month, day] = datePart.split('-');
+
+    return `${day}/${month}/${year} ${timePart.slice(0, 5)}`.trim();
+}
+
 export function formatShortDate(isoDate) {
     const [, month, day] = isoDate.split('-');
 

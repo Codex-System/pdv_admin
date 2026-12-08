@@ -4,9 +4,12 @@ import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { DashboardPage } from './components/DashboardPage';
 import { CashPage } from './components/CashPage';
+import { ProductsPage } from './components/ProductsPage';
+import { StockPage } from './components/StockPage';
+import { ReportsPage } from './components/ReportsPage';
 
 import { ThemeContext } from './theme';
-import { GENERIC_ERROR, captureTokensFromUrl, fetchSession, getTokens, goToPdv, logout } from './api';
+import { GENERIC_ERROR, captureTokensFromUrl, fetchSession, getTokens, goToPdv, logout, switchStore } from './api';
 import { ROLE_LABELS } from './labels';
 
 captureTokensFromUrl();
@@ -20,6 +23,9 @@ export default function App() {
     const [sessionStatus, setSessionStatus] = useState('loading');
 
     const [session, setSession] = useState(null);
+
+    // Loja do token: caixas e produtos valem para ela. O administrador troca pedindo tokens novos.
+    const [activeStoreId, setActiveStoreId] = useState(null);
 
     const [feedback, setFeedback] = useState('');
 
@@ -38,6 +44,8 @@ export default function App() {
             .then((data) => {
                 setSession(data);
 
+                setActiveStoreId(data.me.lojaId);
+
                 setSessionStatus(data.plan ? 'ready' : 'forbidden');
             })
             .catch((err) => {
@@ -47,6 +55,12 @@ export default function App() {
 
                 setSessionStatus('error');
             });
+
+    const changeActiveStore = async (lojaId) => {
+        await switchStore(lojaId);
+
+        setActiveStoreId(lojaId);
+    };
 
     const reloadSession = () => {
         setSessionStatus('loading');
@@ -146,7 +160,27 @@ export default function App() {
 
                     {activeTab === 'dashboards' && <DashboardPage user={me} stores={stores} />}
 
-                    {activeTab === 'caixas' && <CashPage user={me} stores={stores} />}
+                    {activeTab === 'caixas' && (
+                        <CashPage
+                            user={me}
+                            stores={stores}
+                            activeStoreId={activeStoreId}
+                            onStoreChange={changeActiveStore}
+                        />
+                    )}
+
+                    {activeTab === 'produtos' && (
+                        <ProductsPage
+                            user={me}
+                            stores={stores}
+                            activeStoreId={activeStoreId}
+                            onStoreChange={changeActiveStore}
+                        />
+                    )}
+
+                    {activeTab === 'estoque' && <StockPage user={me} stores={stores} />}
+
+                    {activeTab === 'relatorios' && <ReportsPage user={me} stores={stores} />}
                 </div>
             </div>
         </ThemeContext.Provider>

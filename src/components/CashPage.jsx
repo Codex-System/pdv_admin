@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Circle, User } from 'lucide-react';
 
-import { api, switchStore } from '../api';
+import { api } from '../api';
 import { useTheme } from '../theme';
 import { ROLE_LABELS, formatMoney } from '../labels';
 import { ErrorBox } from './ErrorBox';
+import { StoreSelect } from './StoreSelect';
 
 // Usuários e caixas abertos da loja ativa. A chave muda quando a loja muda ou quando um caixa é liberado.
 function useStoreCash(key) {
@@ -40,10 +41,8 @@ function canRelease(user, target) {
     return target.role === 'OPERADOR' || target.id === user.id;
 }
 
-export function CashPage({ user, stores }) {
+export function CashPage({ user, stores, activeStoreId, onStoreChange }) {
     const { isDarkMode } = useTheme();
-
-    const [storeId, setStoreId] = useState(user.lojaId);
 
     const [version, setVersion] = useState(0);
 
@@ -57,7 +56,7 @@ export function CashPage({ user, stores }) {
 
     const [notice, setNotice] = useState('');
 
-    const cash = useStoreCash(JSON.stringify([storeId, version]));
+    const cash = useStoreCash(JSON.stringify([activeStoreId, version]));
 
     const themeColors = {
         surface: isDarkMode ? '#0F172A' : '#ffffff',
@@ -79,9 +78,7 @@ export function CashPage({ user, stores }) {
         setNotice('');
 
         try {
-            await switchStore(Number(value));
-
-            setStoreId(Number(value));
+            await onStoreChange(Number(value));
         } catch (error) {
             setStoreError(error);
         }
@@ -140,21 +137,7 @@ export function CashPage({ user, stores }) {
                 </div>
 
                 {user.role === 'ADMIN' && (
-                    <label className="flex flex-col gap-1 text-sm" style={{ color: themeColors.textSecondary }}>
-                        Loja
-                        <select
-                            value={storeId ?? ''}
-                            onChange={(e) => handleStoreChange(e.target.value)}
-                            className="border-2 rounded-lg px-3 py-2 focus:outline-none focus:border-blue-600"
-                            style={inputStyle}
-                        >
-                            {stores.map((store) => (
-                                <option key={store.id} value={store.id}>
-                                    {store.nome}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
+                    <StoreSelect stores={stores} value={activeStoreId} onChange={handleStoreChange} />
                 )}
             </div>
 

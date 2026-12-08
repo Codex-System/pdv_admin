@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { DollarSign, Receipt, ShoppingBag, TrendingUp } from 'lucide-react';
 import {
     Bar,
@@ -10,7 +10,7 @@ import {
     YAxis,
 } from 'recharts';
 
-import { dash } from '../api';
+import { useDash } from '../hooks';
 import { useTheme } from '../theme';
 import {
     PAYMENT_LABELS,
@@ -22,31 +22,6 @@ import {
 import { ErrorBox } from './ErrorBox';
 
 const PERIODS = [7, 30, 90];
-
-// Busca um indicador do serviço de dashboards. Enquanto a resposta for de outros filtros, está carregando.
-function useIndicator(path, params) {
-    const key = JSON.stringify([path, params]);
-
-    const [state, setState] = useState({ key: null, data: null, error: null });
-
-    useEffect(() => {
-        let active = true;
-
-        const [requestPath, requestParams] = JSON.parse(key);
-
-        dash(requestPath, requestParams)
-            .then((data) => active && setState({ key, data, error: null }))
-            .catch((error) => active && setState({ key, data: null, error }));
-
-        return () => {
-            active = false;
-        };
-    }, [key]);
-
-    const loading = state.key !== key;
-
-    return { loading, data: loading ? null : state.data, error: loading ? null : state.error };
-}
 
 export function DashboardPage({ user, stores }) {
     const { isDarkMode } = useTheme();
@@ -70,11 +45,11 @@ export function DashboardPage({ user, stores }) {
 
     const lojaId = storeId || null;
 
-    const summary = useIndicator('/dashboards/resumo', { data: day, lojaId });
+    const summary = useDash('/dashboards/resumo', { data: day, lojaId });
 
-    const byHour = useIndicator('/dashboards/vendas-por-hora', { data: day, lojaId });
+    const byHour = useDash('/dashboards/vendas-por-hora', { data: day, lojaId });
 
-    const byDay = useIndicator('/dashboards/vendas-por-dia', {
+    const byDay = useDash('/dashboards/vendas-por-dia', {
         inicio: addDays(today, -(period - 1)),
         fim: today,
         lojaId,
