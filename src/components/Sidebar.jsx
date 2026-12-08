@@ -1,8 +1,8 @@
-import { Boxes, FileText, LayoutDashboard, PackagePlus, Wallet } from 'lucide-react';
+import { Boxes, FileText, LayoutDashboard, PackagePlus, Store, Users, Wallet } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTheme } from '../theme';
 
-// Próximas abas: usuários, lojas, recebimento Pix e plano
+// Próximas abas: recebimento Pix e plano. Abas com "roles" só aparecem para esses papéis.
 const TABS = [
     {
         id: 'dashboards',
@@ -29,9 +29,21 @@ const TABS = [
         icon: FileText,
         label: 'Relatórios',
     },
+    {
+        id: 'usuarios',
+        icon: Users,
+        label: 'Usuários',
+        roles: ['ADMIN'],
+    },
+    {
+        id: 'lojas',
+        icon: Store,
+        label: 'Lojas',
+        roles: ['ADMIN'],
+    },
 ];
 
-export function Sidebar({ activeTab, onTabChange }) {
+export function Sidebar({ activeTab, onTabChange, role }) {
     const { isDarkMode } = useTheme();
 
     const themeColors = {
@@ -47,7 +59,7 @@ export function Sidebar({ activeTab, onTabChange }) {
                 borderRight: `1px solid ${themeColors.border}`,
             }}
         >
-            {TABS.map((tab) => {
+            {TABS.filter((tab) => !tab.roles || tab.roles.includes(role)).map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
 

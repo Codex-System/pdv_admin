@@ -573,6 +573,142 @@ describe('relatórios', () => {
     });
 });
 
+describe('usuários e lojas', () => {
+    const ADMIN_LOJA = { ...ADMIN, id: 'a1', lojaId: 1 };
+
+    const PLANO_CHEIO = {
+        ...PLANO, plano: 'BASICO',
+        limites: { lojas: 1, usuariosAtivos: 3, caixasAbertos: 1 },
+        uso: { lojas: 1, usuariosAtivos: 3, caixasAbertos: 0 },
+    };
+
+    function corpoDe(metodo, rota) {
+        const chamada = fetch.mock.calls.find(([url, options]) => url.endsWith(rota) && options?.method === metodo);
+        return chamada && JSON.parse(chamada[1].body);
+    }
+
+    async function abrirAba(nome) {
+        render(<App />);
+        await screen.findByText('Dona Maria');
+        fireEvent.click(screen.getByRole('button', { name: nome }));
+    }
+
+    test('gerente não vê as abas de usuários e lojas', async () => {
+        servidor({ me: GERENTE });
+        render(<App />);
+        await screen.findByText('Gerente Ana');
+
+        expect(screen.queryByRole('button', { name: 'Usuários' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Lojas' })).not.toBeInTheDocument();
+    });
+
+    test('administrador cria um gerente na loja ativa', async () => {
+        servidor({
+            me: ADMIN_LOJA,
+            extras: {
+                '/usuarios': (url, options) => options.method === 'POST'
+                    ? json(201, { id: 'g9', username: 'Ana Paula', role: 'GERENTE', ativo: true })
+                    : json(200, { content: [{ id: 'o1', username: 'Op Beto', email: 'beto@loja.com', role: 'OPERADOR', ativo: true }] }),
+            },
+        });
+        await abrirAba('Usuários');
+
+        expect(await screen.findByText('Op Beto')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Novo usuário' }));
+        fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Ana Paula' } });
+        fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ana@loja.com' } });
+        fireEvent.change(screen.getByLabelText('Senha inicial (mínimo 8 caracteres)'), { target: { value: 'curta' } });
+        fireEvent.change(screen.getByLabelText('Papel'), { target: { value: 'GERENTE' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Criar usuário' }));
+
+        expect(screen.getByText('A senha inicial precisa ter pelo menos 8 caracteres.')).toBeInTheDocument();
+        expect(corpoDe('POST', '/usuarios')).toBeUndefined();
+
+        fireEvent.change(screen.getByLabelText('Senha inicial (mínimo 8 caracteres)'), { target: { value: 'senha-forte' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Criar usuário' }));
+
+        expect(await screen.findByText(/Gerente Ana Paula criado em Centro/)).toBeInTheDocument();
+        expect(corpoDe('POST', '/usuarios')).toEqual({
+            username: 'Ana Paula', email: 'ana@loja.com', password: 'senha-forte', role: 'GERENTE', lojaId: 1,
+        });
+    });
+
+    test('limite de usuários do plano aparece como convite para upgrade', async () => {
+        servidor({
+            me: ADMIN_LOJA,
+            plano: PLANO_CHEIO,
+            extras: {
+                '/usuarios': (url, options) => options.method === 'POST'
+                    ? json(422, {
+                        Message: 'Seu plano permite 3 usuários ativos. Faça upgrade para ter mais usuários.',
+                        Acao: 'FAZER_UPGRADE',
+                    })
+                    : json(200, { content: [] }),
+            },
+        });
+        await abrirAba('Usuários');
+
+        expect(await screen.findByText(/3 de 3 usuários ativos no plano — limite atingido/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Novo usuário' }));
+        fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Novo' } });
+        fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'novo@loja.com' } });
+        fireEvent.change(screen.getByLabelText('Senha inicial (mínimo 8 caracteres)'), { target: { value: 'senha-forte' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Criar usuário' }));
+
+        const aviso = await screen.findByText(/Faça upgrade para ter mais usuários/);
+        expect(aviso.closest('div')).toHaveClass('text-blue-400');
+    });
+
+    test('desativar usuário com caixa aberto mostra a orientação da API', async () => {
+        servidor({
+            me: ADMIN_LOJA,
+            extras: {
+                '/usuarios': () => json(200, { content: [{ id: 'o1', username: 'Op Beto', email: 'b@l.com', role: 'OPERADOR', ativo: true }] }),
+                '/usuarios/o1/desativar': () => json(422, { Message: 'Feche o caixa do usuário antes de desativá-lo.' }),
+            },
+        });
+        await abrirAba('Usuários');
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Desativar Op Beto' }));
+
+        expect(await screen.findByText('Feche o caixa do usuário antes de desativá-lo.')).toBeInTheDocument();
+        expect(fetch.mock.calls.some(([url, options]) => url.endsWith('/usuarios/o1/desativar') && options.method === 'PATCH')).toBe(true);
+    });
+
+    test('administrador cria loja e liga o compartilhamento; a loja nova entra na lista', async () => {
+        let lojas = [{ id: 1, nome: 'Centro', compartilhamentoHabilitado: false }];
+        servidor({
+            me: ADMIN_LOJA,
+            extras: {
+                '/lojas': (url, options) => {
+                    if (options.method === 'POST') {
+                        const nova = { id: 3, nome: JSON.parse(options.body).nome, compartilhamentoHabilitado: false };
+                        lojas = [...lojas, nova];
+                        return json(201, nova);
+                    }
+                    return json(200, lojas);
+                },
+                '/lojas/1/compartilhamento': (url, options) => {
+                    lojas = lojas.map((l) => (l.id === 1 ? { ...l, compartilhamentoHabilitado: JSON.parse(options.body).habilitado } : l));
+                    return json(200, lojas[0]);
+                },
+            },
+        });
+        await abrirAba('Lojas');
+
+        fireEvent.change(screen.getByLabelText('Nome da nova loja'), { target: { value: 'Loja Praia' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Criar loja' }));
+
+        expect(await screen.findByText(/Loja Loja Praia criada/)).toBeInTheDocument();
+        expect(await screen.findByText('Loja Praia')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByLabelText('Compartilhamento de Centro'));
+
+        expect(await screen.findByText('Compartilhamento ligado em Centro.')).toBeInTheDocument();
+        expect(corpoDe('PATCH', '/lojas/1/compartilhamento')).toEqual({ habilitado: true });
+    });
+});
+
 test('erro ao carregar a sessão permite tentar de novo', async () => {
     global.fetch = jest.fn(() => json(500, {}));
 
