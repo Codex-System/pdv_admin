@@ -440,7 +440,7 @@ describe('relatórios', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Relatórios' }));
     }
 
-    test('mostra os totais, as saídas por produto e as perdas com o motivo', async () => {
+    test('mostra os totais, as saídas por produto e as perdas com a observação', async () => {
         await abrirRelatorios(() => json(200, SAIDAS));
 
         expect(await screen.findByText('Garrafa quebrada')).toBeInTheDocument();

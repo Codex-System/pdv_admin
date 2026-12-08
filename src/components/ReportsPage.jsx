@@ -212,7 +212,7 @@ export function ReportsPage({ user, stores }) {
                                             <th className={thClass}>Produto</th>
                                             <th className={`${thClass} text-right`}>Unidades</th>
                                             <th className={thClass}>Registrado por</th>
-                                            <th className="py-2 font-medium">Motivo</th>
+                                            <th className="py-2 font-medium">Observação</th>
                                         </tr>
                                     </thead>
 
