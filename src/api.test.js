@@ -1,4 +1,4 @@
-import { ApiError, api, captureTokensFromUrl, dash, fetchSession, getTokens, goToPdv, switchStore } from './api';
+import { ApiError, api, capturePixReturnFromUrl, captureTokensFromUrl, dash, fetchSession, getTokens, goToPdv, switchStore } from './api';
 import { navigateTo } from './navigation';
 
 jest.mock('./navigation', () => ({ navigateTo: jest.fn() }));
@@ -30,6 +30,23 @@ describe('captureTokensFromUrl', () => {
 
         expect(getTokens()).toEqual({ access: 'a1', refresh: 'r1' });
         expect(window.location.hash).toBe('');
+    });
+});
+
+describe('capturePixReturnFromUrl', () => {
+    test('lê a volta da Stripe e limpa a barra de endereço', () => {
+        window.history.replaceState(null, '', '/?pix=retorno&recebedor=7');
+
+        expect(capturePixReturnFromUrl()).toEqual({ mode: 'retorno', recebedorId: 7 });
+        expect(window.location.search).toBe('');
+    });
+
+    test('ignora parâmetros inválidos e endereço sem volta da Stripe', () => {
+        window.history.replaceState(null, '', '/?pix=outro&recebedor=abc');
+        expect(capturePixReturnFromUrl()).toBeNull();
+        expect(window.location.search).toBe('');
+
+        expect(capturePixReturnFromUrl()).toBeNull();
     });
 });
 

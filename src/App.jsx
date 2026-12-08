@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Lock } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
@@ -9,17 +9,26 @@ import { StockPage } from './components/StockPage';
 import { ReportsPage } from './components/ReportsPage';
 import { UsersPage } from './components/UsersPage';
 import { StoresPage } from './components/StoresPage';
+import { PixPage } from './components/PixPage';
 
 import { ThemeContext } from './theme';
-import { GENERIC_ERROR, api, captureTokensFromUrl, fetchSession, getTokens, goToPdv, logout, switchStore } from './api';
+import { GENERIC_ERROR, api, capturePixReturnFromUrl, captureTokensFromUrl, fetchSession, getTokens, goToPdv, logout, switchStore } from './api';
 import { ROLE_LABELS } from './labels';
 
 captureTokensFromUrl();
 
+const pixReturn = capturePixReturnFromUrl();
+
 export default function App() {
     const [isDarkMode, setIsDarkMode] = useState(true);
 
-    const [activeTab, setActiveTab] = useState('dashboards');
+    // Quem volta da página da Stripe cai direto na aba Pix
+    const [activeTab, setActiveTab] = useState(pixReturn ? 'pix' : 'dashboards');
+
+    // Tratada uma vez: voltar à aba Pix depois não repete a ida à Stripe
+    const [pendingPixReturn, setPendingPixReturn] = useState(pixReturn);
+
+    const clearPixReturn = useCallback(() => setPendingPixReturn(null), []);
 
     // loading | ready | forbidden | error
     const [sessionStatus, setSessionStatus] = useState('loading');
@@ -204,6 +213,10 @@ export default function App() {
 
                     {activeTab === 'lojas' && me.role === 'ADMIN' && (
                         <StoresPage stores={stores} onStoresChanged={refreshStores} />
+                    )}
+
+                    {activeTab === 'pix' && me.role === 'ADMIN' && (
+                        <PixPage plan={plan} stores={stores} pixReturn={pendingPixReturn} onPixReturnHandled={clearPixReturn} />
                     )}
                 </div>
             </div>
