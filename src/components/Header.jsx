@@ -1,4 +1,4 @@
-import { User, Sun, Moon, LogOut, BadgeCheck } from 'lucide-react';
+import { User, Sun, Moon, LogOut, BadgeCheck, ShoppingCart } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useTheme } from '../theme';
 import { PLAN_LABELS } from '../labels';
@@ -32,7 +32,7 @@ const TONES = {
     red: 'bg-red-600/20 border-red-600/50 text-red-400',
 };
 
-export function Header({ userName, roleLabel, storeName, plan, onLogout }) {
+export function Header({ userName, roleLabel, storeName, plan, onOpenPdv, onLogout }) {
     const [currentTime, setCurrentTime] = useState(new Date());
 
     const { isDarkMode, toggleTheme } = useTheme();
@@ -172,6 +172,22 @@ export function Header({ userName, roleLabel, storeName, plan, onLogout }) {
                             </p>
                         </div>
                     </div>
+
+                    {/* Voltar ao PDV */}
+                    <button
+                        onClick={onOpenPdv}
+                        className="flex items-center gap-2 rounded-lg px-4 py-2 border-2 transition-all hover:scale-105 hover:border-blue-600/50"
+                        style={{
+                            backgroundColor: themeColors.cardBg,
+                            borderColor: themeColors.border,
+                            color: themeColors.textSecondary,
+                        }}
+                        title="Abrir o PDV"
+                    >
+                        <ShoppingCart className="w-5 h-5" />
+
+                        <span className="text-sm font-medium">PDV</span>
+                    </button>
 
                     {/* Sair */}
                     <button

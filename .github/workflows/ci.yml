@@ -50,4 +50,5 @@ jobs:
           --build-arg VITE_API_URL=https://api.example.com
           --build-arg VITE_DASH_URL=https://dash.example.com
           --build-arg VITE_LOGIN_URL=https://login.example.com
+          --build-arg VITE_PDV_URL=https://pdv.example.com
           -t pdv-admin:ci .

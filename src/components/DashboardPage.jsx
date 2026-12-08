@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, DollarSign, Receipt, ShoppingBag, TrendingUp } from 'lucide-react';
+import { DollarSign, Receipt, ShoppingBag, TrendingUp } from 'lucide-react';
 import {
     Bar,
     BarChart,
@@ -19,6 +19,7 @@ import {
     formatShortDate,
     toIsoDate,
 } from '../labels';
+import { ErrorBox } from './ErrorBox';
 
 const PERIODS = [7, 30, 90];
 
@@ -45,23 +46,6 @@ function useIndicator(path, params) {
     const loading = state.key !== key;
 
     return { loading, data: loading ? null : state.data, error: loading ? null : state.error };
-}
-
-function ErrorBox({ error }) {
-    const upgrade = error.action === 'FAZER_UPGRADE';
-
-    return (
-        <div
-            className={`flex items-center gap-2 rounded-lg border px-4 py-3 text-sm ${upgrade
-                ? 'border-blue-600/50 bg-blue-600/10 text-blue-400'
-                : 'border-red-600/50 bg-red-600/10 text-red-400'
-                }`}
-        >
-            <AlertCircle className="w-4 h-4 shrink-0" />
-
-            <span>{error.message}</span>
-        </div>
-    );
 }
 
 export function DashboardPage({ user, stores }) {
