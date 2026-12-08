@@ -7,9 +7,11 @@ import { CashPage } from './components/CashPage';
 import { ProductsPage } from './components/ProductsPage';
 import { StockPage } from './components/StockPage';
 import { ReportsPage } from './components/ReportsPage';
+import { UsersPage } from './components/UsersPage';
+import { StoresPage } from './components/StoresPage';
 
 import { ThemeContext } from './theme';
-import { GENERIC_ERROR, captureTokensFromUrl, fetchSession, getTokens, goToPdv, logout, switchStore } from './api';
+import { GENERIC_ERROR, api, captureTokensFromUrl, fetchSession, getTokens, goToPdv, logout, switchStore } from './api';
 import { ROLE_LABELS } from './labels';
 
 captureTokensFromUrl();
@@ -58,6 +60,13 @@ export default function App() {
 
                 setSessionStatus('error');
             });
+
+    // Loja criada ou alterada: todos os seletores de loja passam a mostrar a lista nova
+    const refreshStores = async () => {
+        const stores = await api('/lojas');
+
+        setSession((prev) => ({ ...prev, stores }));
+    };
 
     const changeActiveStore = async (lojaId) => {
         await switchStore(lojaId);
@@ -163,7 +172,7 @@ export default function App() {
                 />
 
                 <div className="flex-1 flex overflow-hidden">
-                    <Sidebar activeTab={activeTab} onTabChange={setActiveTab} />
+                    <Sidebar activeTab={activeTab} onTabChange={setActiveTab} role={me.role} />
 
                     {activeTab === 'dashboards' && <DashboardPage user={me} stores={stores} />}
 
@@ -188,6 +197,14 @@ export default function App() {
                     {activeTab === 'estoque' && <StockPage user={me} stores={stores} />}
 
                     {activeTab === 'relatorios' && <ReportsPage user={me} stores={stores} />}
+
+                    {activeTab === 'usuarios' && me.role === 'ADMIN' && (
+                        <UsersPage stores={stores} activeStoreId={activeStoreId} onStoreChange={changeActiveStore} />
+                    )}
+
+                    {activeTab === 'lojas' && me.role === 'ADMIN' && (
+                        <StoresPage stores={stores} onStoresChanged={refreshStores} />
+                    )}
                 </div>
             </div>
         </ThemeContext.Provider>
