@@ -6,6 +6,8 @@ const DASH_URL = import.meta.env.VITE_DASH_URL;
 
 const LOGIN_URL = import.meta.env.VITE_LOGIN_URL;
 
+const PDV_URL = import.meta.env.VITE_PDV_URL;
+
 const TOKENS_KEY = 'admin_tokens';
 
 export const GENERIC_ERROR = 'Algo deu errado. Tente novamente.';
@@ -43,6 +45,33 @@ export function logout() {
     navigateTo(LOGIN_URL);
 }
 
+function saveTokens(data) {
+    localStorage.setItem(
+        TOKENS_KEY,
+        JSON.stringify({
+            access: data.accessToken,
+            refresh: data.refreshToken,
+        })
+    );
+}
+
+// Volta para o PDV com a sessão atual, no fragmento (#) como faz o login
+export function goToPdv() {
+    const tokens = getTokens();
+
+    if (!tokens?.access || !tokens?.refresh) {
+        logout();
+        return;
+    }
+
+    const params = new URLSearchParams({
+        access: tokens.access,
+        refresh: tokens.refresh,
+    });
+
+    navigateTo(`${PDV_URL}#${params}`);
+}
+
 export class ApiError extends Error {
     constructor(message, status, action = null) {
         super(message);
@@ -70,15 +99,7 @@ export function refreshTokens() {
         .then(async (res) => {
             if (!res.ok) return false;
 
-            const data = await res.json();
-
-            localStorage.setItem(
-                TOKENS_KEY,
-                JSON.stringify({
-                    access: data.accessToken,
-                    refresh: data.refreshToken,
-                })
-            );
+            saveTokens(await res.json());
 
             return true;
         })
@@ -167,6 +188,11 @@ export function dash(path, params = {}) {
     ).toString();
 
     return request(DASH_URL, query ? `${path}?${query}` : path);
+}
+
+// Caixas, usuários e estoque valem para a loja do token: o administrador troca de loja pedindo tokens novos
+export async function switchStore(lojaId) {
+    saveTokens(await api('/auth/loja-ativa', { method: 'POST', body: { lojaId } }));
 }
 
 export async function fetchSession() {

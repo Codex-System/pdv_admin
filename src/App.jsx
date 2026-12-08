@@ -3,9 +3,10 @@ import { AlertCircle, Lock } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { DashboardPage } from './components/DashboardPage';
+import { CashPage } from './components/CashPage';
 
 import { ThemeContext } from './theme';
-import { GENERIC_ERROR, captureTokensFromUrl, fetchSession, getTokens, logout } from './api';
+import { GENERIC_ERROR, captureTokensFromUrl, fetchSession, getTokens, goToPdv, logout } from './api';
 import { ROLE_LABELS } from './labels';
 
 captureTokensFromUrl();
@@ -136,6 +137,7 @@ export default function App() {
                     roleLabel={ROLE_LABELS[me.role]}
                     storeName={me.role === 'GERENTE' ? me.nomeLoja : null}
                     plan={plan}
+                    onOpenPdv={goToPdv}
                     onLogout={logout}
                 />
 
@@ -143,6 +145,8 @@ export default function App() {
                     <Sidebar activeTab={activeTab} onTabChange={setActiveTab} />
 
                     {activeTab === 'dashboards' && <DashboardPage user={me} stores={stores} />}
+
+                    {activeTab === 'caixas' && <CashPage user={me} stores={stores} />}
                 </div>
             </div>
         </ThemeContext.Provider>

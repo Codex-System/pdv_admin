@@ -1,4 +1,4 @@
-import { ApiError, api, captureTokensFromUrl, dash, fetchSession, getTokens } from './api';
+import { ApiError, api, captureTokensFromUrl, dash, fetchSession, getTokens, goToPdv, switchStore } from './api';
 import { navigateTo } from './navigation';
 
 jest.mock('./navigation', () => ({ navigateTo: jest.fn() }));
@@ -99,6 +99,38 @@ describe('dash', () => {
         fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
 
         await expect(api('/auth/me')).rejects.toMatchObject({ status: 0 });
+    });
+});
+
+describe('navegação entre painel e PDV', () => {
+    test('abre o PDV com os tokens no fragmento', () => {
+        salvarTokens();
+
+        goToPdv();
+
+        expect(navigateTo).toHaveBeenCalledWith('http://pdv.test#access=access-1&refresh=refresh-1');
+    });
+
+    test('sem sessão, volta para o login em vez de abrir o PDV', () => {
+        goToPdv();
+
+        expect(navigateTo).toHaveBeenCalledWith('http://login.test');
+    });
+});
+
+describe('switchStore', () => {
+    test('pede tokens da outra loja e passa a usá-los', async () => {
+        salvarTokens();
+        fetch.mockReturnValueOnce(resposta(200, { accessToken: 'access-loja2', refreshToken: 'refresh-loja2' }));
+
+        await switchStore(2);
+
+        expect(fetch).toHaveBeenCalledWith('http://api.test/auth/loja-ativa', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer access-1' },
+            body: JSON.stringify({ lojaId: 2 }),
+        });
+        expect(getTokens()).toEqual({ access: 'access-loja2', refresh: 'refresh-loja2' });
     });
 });
 
