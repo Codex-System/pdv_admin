@@ -12,8 +12,9 @@ COPY . .
 ARG VITE_API_URL
 ARG VITE_DASH_URL
 ARG VITE_LOGIN_URL
-RUN test -n "$VITE_API_URL" && test -n "$VITE_DASH_URL" && test -n "$VITE_LOGIN_URL" \
-    || (echo "Informe VITE_API_URL, VITE_DASH_URL e VITE_LOGIN_URL como build args" && exit 1)
+ARG VITE_PDV_URL
+RUN test -n "$VITE_API_URL" && test -n "$VITE_DASH_URL" && test -n "$VITE_LOGIN_URL" && test -n "$VITE_PDV_URL" \
+    || (echo "Informe VITE_API_URL, VITE_DASH_URL, VITE_LOGIN_URL e VITE_PDV_URL como build args" && exit 1)
 RUN npm run build
 
 # A CSP só permite chamadas para as origens da API e do serviço de dashboards (esquema + host, sem caminho)
