@@ -1,0 +1,150 @@
+import { useEffect, useState } from 'react';
+import { AlertCircle, Lock } from 'lucide-react';
+import { Sidebar } from './components/Sidebar';
+import { Header } from './components/Header';
+import { DashboardPage } from './components/DashboardPage';
+
+import { ThemeContext } from './theme';
+import { GENERIC_ERROR, captureTokensFromUrl, fetchSession, getTokens, logout } from './api';
+import { ROLE_LABELS } from './labels';
+
+captureTokensFromUrl();
+
+export default function App() {
+    const [isDarkMode, setIsDarkMode] = useState(true);
+
+    const [activeTab, setActiveTab] = useState('dashboards');
+
+    // loading | ready | forbidden | error
+    const [sessionStatus, setSessionStatus] = useState('loading');
+
+    const [session, setSession] = useState(null);
+
+    const [feedback, setFeedback] = useState('');
+
+    const toggleTheme = () => {
+        setIsDarkMode((prev) => !prev);
+    };
+
+    const themeColors = {
+        bg: isDarkMode ? '#020617' : '#f8fafc',
+        text: isDarkMode ? '#f3f4f6' : '#0f172a',
+        textSecondary: isDarkMode ? '#9ca3af' : '#64748b',
+    };
+
+    const loadSession = () =>
+        fetchSession()
+            .then((data) => {
+                setSession(data);
+
+                setSessionStatus(data.plan ? 'ready' : 'forbidden');
+            })
+            .catch((err) => {
+                if (err.status === 401) return;
+
+                setFeedback(err.message);
+
+                setSessionStatus('error');
+            });
+
+    const reloadSession = () => {
+        setSessionStatus('loading');
+
+        setFeedback('');
+
+        loadSession();
+    };
+
+    useEffect(() => {
+        // Sem tokens não há sessão: volta para o login
+        if (!getTokens()) {
+            logout();
+
+            return;
+        }
+
+        loadSession();
+    }, []);
+
+    if (sessionStatus !== 'ready') {
+        return (
+            <div
+                className="h-screen flex items-center justify-center p-4"
+                style={{
+                    backgroundColor: themeColors.bg,
+                    color: themeColors.text,
+                }}
+            >
+                {sessionStatus === 'loading' ? (
+                    <p className="text-lg" style={{ color: themeColors.textSecondary }}>
+                        Carregando...
+                    </p>
+                ) : (
+                    <div className="bg-slate-900 text-gray-100 p-6 rounded-xl w-100 text-center">
+                        {sessionStatus === 'forbidden' ? (
+                            <>
+                                <Lock className="w-10 h-10 mx-auto mb-3 text-yellow-400" />
+
+                                <p className="mb-4">
+                                    O painel é para administradores e gerentes. Use o PDV para registrar vendas.
+                                </p>
+                            </>
+                        ) : (
+                            <>
+                                <AlertCircle className="w-10 h-10 mx-auto mb-3 text-red-400" />
+
+                                <p className="mb-4">{feedback || GENERIC_ERROR}</p>
+
+                                <button
+                                    onClick={reloadSession}
+                                    className="w-full p-3 bg-blue-600 rounded-lg mb-2"
+                                >
+                                    Tentar novamente
+                                </button>
+                            </>
+                        )}
+
+                        <button
+                            onClick={logout}
+                            className="w-full p-3 bg-slate-800 rounded-lg"
+                        >
+                            Sair
+                        </button>
+                    </div>
+                )}
+            </div>
+        );
+    }
+
+    const { me, plan, stores } = session;
+
+    return (
+        <ThemeContext.Provider
+            value={{
+                isDarkMode,
+                toggleTheme,
+            }}
+        >
+            <div
+                className="h-screen flex flex-col overflow-hidden"
+                style={{
+                    backgroundColor: themeColors.bg,
+                }}
+            >
+                <Header
+                    userName={me.username}
+                    roleLabel={ROLE_LABELS[me.role]}
+                    storeName={me.role === 'GERENTE' ? me.nomeLoja : null}
+                    plan={plan}
+                    onLogout={logout}
+                />
+
+                <div className="flex-1 flex overflow-hidden">
+                    <Sidebar activeTab={activeTab} onTabChange={setActiveTab} />
+
+                    {activeTab === 'dashboards' && <DashboardPage user={me} stores={stores} />}
+                </div>
+            </div>
+        </ThemeContext.Provider>
+    );
+}
