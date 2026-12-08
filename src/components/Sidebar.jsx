@@ -41,7 +41,7 @@ export function Sidebar({ activeTab, onTabChange }) {
 
     return (
         <div
-            className="w-20 flex flex-col items-center py-6 gap-6"
+            className="w-24 flex flex-col items-center py-6 gap-4 overflow-y-auto"
             style={{
                 backgroundColor: themeColors.bg,
                 borderRight: `1px solid ${themeColors.border}`,
@@ -55,8 +55,8 @@ export function Sidebar({ activeTab, onTabChange }) {
                     <motion.button
                         key={tab.id}
                         onClick={() => onTabChange(tab.id)}
-                        className={`relative p-4 rounded-xl transition-all duration-200 ${isActive
-                            ? 'bg-blue-600/20 text-blue-400'
+                        className={`relative w-20 flex flex-col items-center gap-1 px-2 py-3 rounded-xl transition-all duration-200 ${isActive
+                            ? 'text-blue-400'
                             : 'text-gray-400 hover:text-blue-400 hover:bg-blue-600/10'
                             }`}
                         whileHover={{ scale: 1.05 }}
@@ -65,6 +65,8 @@ export function Sidebar({ activeTab, onTabChange }) {
                         aria-label={tab.label}
                     >
                         <Icon className="w-6 h-6" strokeWidth={1.5} />
+
+                        <span className="text-xs font-medium">{tab.label}</span>
 
                         {isActive && (
                             <motion.div
