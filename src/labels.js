@@ -1,0 +1,46 @@
+// Nomes exibidos. Os códigos vêm da API e não mudam; os nomes dos planos ainda são provisórios.
+
+export const ROLE_LABELS = {
+    ADMIN: 'Administrador',
+    GERENTE: 'Gerente',
+    OPERADOR: 'Operador',
+};
+
+export const PLAN_LABELS = {
+    BASICO: 'Básico',
+    PROFISSIONAL: 'Profissional',
+    REDE: 'Rede',
+};
+
+export const PAYMENT_LABELS = {
+    DINHEIRO: 'Dinheiro',
+    CARTAO_CREDITO: 'Crédito',
+    CARTAO_DEBITO: 'Débito',
+    PIX: 'Pix',
+};
+
+export function formatMoney(value) {
+    return Number(value ?? 0).toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+    });
+}
+
+// Data no formato da API (AAAA-MM-DD), no fuso do navegador
+export function toIsoDate(date) {
+    const pad = (n) => String(n).padStart(2, '0');
+
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+export function addDays(isoDate, days) {
+    const [year, month, day] = isoDate.split('-').map(Number);
+
+    return toIsoDate(new Date(year, month - 1, day + days));
+}
+
+export function formatShortDate(isoDate) {
+    const [, month, day] = isoDate.split('-');
+
+    return `${day}/${month}`;
+}
