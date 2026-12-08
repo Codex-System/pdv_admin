@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import App from './App';
+import { PixPage } from './components/PixPage';
 import { navigateTo } from './navigation';
 
 jest.mock('./navigation', () => ({ navigateTo: jest.fn() }));
@@ -71,7 +72,8 @@ test('administrador vê os indicadores do dia, o plano e o filtro de lojas', asy
     expect(await screen.findByText('Faturamento')).toBeInTheDocument();
     expect(screen.getByText(/87,50/)).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
-    expect(screen.getByText('Pix')).toBeInTheDocument();
+    // Na forma de pagamento do resumo e na aba Pix da barra lateral
+    expect(screen.getAllByText('Pix')).toHaveLength(2);
     expect(screen.getByRole('option', { name: 'Bairro' })).toBeInTheDocument();
 });
 
@@ -706,6 +708,152 @@ describe('usuários e lojas', () => {
 
         expect(await screen.findByText('Compartilhamento ligado em Centro.')).toBeInTheDocument();
         expect(corpoDe('PATCH', '/lojas/1/compartilhamento')).toEqual({ habilitado: true });
+    });
+});
+
+describe('pix', () => {
+    const PLANO_COM_PIX = { ...PLANO, limites: { pixIntegrado: true }, uso: {} };
+
+    const PENDENTE = { id: 7, nome: 'Mercado Bom Preço', status: 'PENDENTE', padrao: true, lojas: [{ id: 1, nome: 'Centro', vinculoProprio: false }, { id: 2, nome: 'Bairro', vinculoProprio: false }] };
+
+    function chamada(metodo, rota) {
+        return fetch.mock.calls.find(([url, options]) => url.endsWith(rota) && options?.method === metodo);
+    }
+
+    async function abrirPix() {
+        render(<App />);
+        await screen.findByText('Dona Maria');
+        fireEvent.click(screen.getByRole('button', { name: 'Pix' }));
+    }
+
+    test('gerente não vê a aba Pix', async () => {
+        servidor({ me: GERENTE });
+        render(<App />);
+        await screen.findByText('Gerente Ana');
+
+        expect(screen.queryByRole('button', { name: 'Pix' })).not.toBeInTheDocument();
+    });
+
+    test('plano sem Pix mostra o convite para upgrade e não deixa cadastrar', async () => {
+        servidor({ plano: { ...PLANO, limites: { pixIntegrado: false } }, extras: { '/pagamentos/recebedores': () => json(200, []) } });
+        await abrirPix();
+
+        expect(await screen.findByText(/Seu plano não inclui Pix integrado/)).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Criar recebedor' })).not.toBeInTheDocument();
+    });
+
+    test('cria o recebedor e abre o cadastro na Stripe com um link novo', async () => {
+        let recebedores = [];
+        servidor({
+            plano: PLANO_COM_PIX,
+            extras: {
+                '/pagamentos/recebedores': (url, options) => {
+                    if (options.method === 'POST') {
+                        recebedores = [PENDENTE];
+                        return json(201, PENDENTE);
+                    }
+                    return json(200, recebedores);
+                },
+                '/pagamentos/recebedores/7/link-cadastro': () => json(200, { url: 'https://connect.stripe.com/setup/x' }),
+            },
+        });
+        await abrirPix();
+        expect(await screen.findByText(/Nenhum recebedor cadastrado/)).toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText('Nome do recebedor'), { target: { value: ' Mercado Bom Preço ' } });
+        fireEvent.change(screen.getByLabelText('E-mail do responsável'), { target: { value: 'fin@loja.com' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Criar recebedor' }));
+
+        expect(await screen.findByText(/Recebedor Mercado Bom Preço criado/)).toBeInTheDocument();
+        expect(JSON.parse(chamada('POST', '/pagamentos/recebedores')[1].body)).toEqual({ nome: 'Mercado Bom Preço', email: 'fin@loja.com' });
+        expect(await screen.findByText('Cadastro pendente')).toBeInTheDocument();
+        expect(screen.getByText('Padrão da conta')).toBeInTheDocument();
+        expect(screen.getByText('Recebe em: Centro, Bairro')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Cadastro na Stripe' }));
+
+        await waitFor(() => expect(navigateTo).toHaveBeenCalledWith('https://connect.stripe.com/setup/x'));
+    });
+
+    test('loja escolhe um recebedor próprio e o outro vira padrão', async () => {
+        const ativo = { ...PENDENTE, status: 'ATIVO' };
+        const outro = { id: 8, nome: 'Filial Ltda', status: 'ATIVO', padrao: false, lojas: [] };
+        servidor({
+            plano: PLANO_COM_PIX,
+            extras: {
+                '/pagamentos/recebedores': () => json(200, [ativo, outro]),
+                '/pagamentos/recebedores/lojas/2': () => json(204, null),
+                '/pagamentos/recebedores/8/padrao': () => json(200, { ...outro, padrao: true }),
+            },
+        });
+        await abrirPix();
+        expect(await screen.findByRole('button', { name: 'Tornar padrão' })).toBeInTheDocument();
+        expect(screen.getAllByText('Recebendo Pix')).toHaveLength(2);
+        expect(screen.queryByRole('button', { name: 'Cadastro na Stripe' })).not.toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText('Recebedor de Bairro'), { target: { value: '8' } });
+        expect(await screen.findByText('Recebimento de Bairro atualizado.')).toBeInTheDocument();
+        expect(JSON.parse(chamada('PATCH', '/pagamentos/recebedores/lojas/2')[1].body)).toEqual({ recebedorId: 8 });
+
+        fireEvent.change(screen.getByLabelText('Recebedor de Bairro'), { target: { value: '' } });
+        await waitFor(() => {
+            const corpos = fetch.mock.calls
+                .filter(([url, options]) => url.endsWith('/lojas/2') && options?.method === 'PATCH')
+                .map(([, options]) => JSON.parse(options.body));
+            expect(corpos.at(-1)).toEqual({ recebedorId: null });
+        });
+
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Tornar padrão' })).toBeEnabled());
+        fireEvent.click(screen.getByRole('button', { name: 'Tornar padrão' }));
+        expect(await screen.findByText('Filial Ltda agora é o recebedor padrão da conta.')).toBeInTheDocument();
+    });
+
+    test('falha ao falar com a Stripe mostra a orientação da API', async () => {
+        servidor({
+            plano: PLANO_COM_PIX,
+            extras: {
+                '/pagamentos/recebedores': () => json(200, [PENDENTE]),
+                '/pagamentos/recebedores/7/link-cadastro': () => json(502, {
+                    Message: 'Não foi possível falar com a Stripe agora. Tente novamente em instantes.',
+                }),
+            },
+        });
+        await abrirPix();
+        fireEvent.click(await screen.findByRole('button', { name: 'Cadastro na Stripe' }));
+
+        expect(await screen.findByText(/Não foi possível falar com a Stripe agora/)).toBeInTheDocument();
+        expect(navigateTo).not.toHaveBeenCalled();
+    });
+});
+
+describe('volta da página da Stripe', () => {
+    const PLANO_COM_PIX = { ...PLANO, limites: { pixIntegrado: true }, uso: {} };
+    const STORES = [{ id: 1, nome: 'Centro' }];
+
+    test('na volta do cadastro atualiza a situação e avisa o resultado', async () => {
+        servidor({
+            extras: {
+                '/pagamentos/recebedores/7/sincronizar': () => json(200, { id: 7, nome: 'Mercado', status: 'EM_ANALISE' }),
+                '/pagamentos/recebedores': () => json(200, [{ id: 7, nome: 'Mercado', status: 'EM_ANALISE', padrao: true, lojas: [] }]),
+            },
+        });
+
+        const tratada = jest.fn();
+        render(<PixPage plan={PLANO_COM_PIX} stores={STORES} pixReturn={{ mode: 'retorno', recebedorId: 7 }} onPixReturnHandled={tratada} />);
+
+        expect(await screen.findByText('Cadastro enviado. A Stripe está analisando os dados.')).toBeInTheDocument();
+        expect(await screen.findByText('Em análise pela Stripe')).toBeInTheDocument();
+        expect(tratada).toHaveBeenCalled();
+    });
+
+    test('link vencido gera outro e volta para a Stripe', async () => {
+        servidor({
+            extras: { '/pagamentos/recebedores/7/link-cadastro': () => json(200, { url: 'https://connect.stripe.com/setup/novo' }) },
+        });
+
+        render(<PixPage plan={PLANO_COM_PIX} stores={STORES} pixReturn={{ mode: 'renovar', recebedorId: 7 }} />);
+
+        await waitFor(() => expect(navigateTo).toHaveBeenCalledWith('https://connect.stripe.com/setup/novo'));
     });
 });
 
